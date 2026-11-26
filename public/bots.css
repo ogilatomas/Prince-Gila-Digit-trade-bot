@@ -59,6 +59,14 @@
 .gb-stage b{display:block;font-size:12px}.gb-stage span{font:900 11px "JetBrains Mono",monospace}
 .gb-stage.now{background:#0a8a35;color:#fff3b0;border-color:#06551f}
 .gb-stage.done{background:#fff8d6}.gb-stage.skip{opacity:.55;border-style:dashed}
+.gb-need{border:2px solid #0a6b25;border-radius:9px;padding:6px;background:#fff1a855}
+.gb-needrow{display:grid;grid-template-columns:58px 1fr;gap:6px;align-items:center;margin-top:5px;font-size:11px}
+.gb-needrow.off{opacity:.45}
+.gb-needlbl{margin:0 0 5px;font-size:11px;font-weight:900}.gb-needlbl small{font-weight:700;font-size:10px}
+.gb-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.gb-seg button{border:2px solid #0a6b25;background:#fff8d6;color:#0a6b25;padding:7px 4px;border-radius:8px;font:900 12px Inter,Arial,sans-serif;cursor:pointer}
+.gb-seg button.active{background:#0a8a35;color:#fff3b0;border-color:#06551f}
+.gb-seg button:disabled{cursor:not-allowed}
 .gb-msg{margin:0;min-height:32px;font-size:12px;line-height:1.35}
 .gb-scan{width:100%;border-collapse:collapse;font:900 11px "JetBrains Mono",monospace}
 .gb-scan th{text-align:left;font-size:10px;padding:2px 4px;border-bottom:2px solid #0a6b2555}
