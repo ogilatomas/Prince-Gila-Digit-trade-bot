@@ -4,7 +4,10 @@
  *   1) Differs  — barrier = the market's most frequent digit            ×2 trades
  *   2) Over 0   — only on a market where digit 0 is the least frequent  ×2 trades
  *   3) Under 9  — only on a market where digit 9 is the least frequent  ×2 trades
- * = six trades in one set. A step with no qualifying market is skipped. */
+ * = six trades in one set. A step with no qualifying market is skipped.
+ * Entry (Once / Twice / Thrice), set separately for Differs, Over 0 and Under 9: before each trade the bot waits until the
+ * digit that would make that trade LOSE (Differs = its barrier, Over 0 = 0, Under 9 = 9) has appeared that many times
+ * IN A ROW on the picked market (same idea as the Over/Under & Even/Odd bot), then trades at once. */
 (() => {
   'use strict';
   const B = window.BotLogic, Hub = window.TickHub, TC = window.TradeClient;
@@ -16,11 +19,12 @@
   const KEY = 'goldBot.v1';
   const PER_STAGE = 2;
 
-  const cfg = { stake: 1, ticks: 1, windowN: 1000, repeat: false, min: false, x: null, y: null, on: { diff: true, over0: true, under9: true } };
+  const cfg = { stake: 1, ticks: 1, windowN: 1000, repeat: false, min: false, x: null, y: null, need: { diff: 'once', over0: 'once', under9: 'once' }, on: { diff: true, over0: true, under9: true } };
+  const MAX_ENTRY_WAIT = 500;                 // give up on one Differs entry after this many ticks (the step is skipped)
   const st = { running: false, stage: -1, done: [0, 0, 0], skipped: [false, false, false], pick: null, msg: 'Ready. Press START.', trades: 0, wins: 0, losses: 0, pl: 0, sets: 0, real: false, errors: 0 };
   let el = null, runId = 0;
 
-  const load = () => { try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (_) {} cfg.on = Object.assign({ diff: true, over0: true, under9: true }, cfg.on || {}); };
+  const load = () => { try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (_) {} cfg.on = Object.assign({ diff: true, over0: true, under9: true }, cfg.on || {}); const old = cfg.need && typeof cfg.need === 'object' ? cfg.need : {}; cfg.need = {}; ['diff', 'over0', 'under9'].forEach(k => { const v = old[k] || (k === 'diff' ? cfg.diffNeed : null); cfg.need[k] = B.NEEDS[v] ? v : 'once'; }); delete cfg.diffNeed; };
   const chosen = () => B.STAGES.filter(s => cfg.on[s.id]);
   const setSize = () => chosen().length * PER_STAGE;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {} };
@@ -39,6 +43,12 @@
   <label class="gb-check"><input type="checkbox" id="gbRepeat"> Keep repeating the <span id="gbSetN">6</span>-trade set</label>
   <button type="button" class="gb-go" id="gbGo">▶ START</button>
   <div class="gb-stages" id="gbStages"></div>
+  <div class="gb-need" id="gbNeedBox">
+    <p class="gb-needlbl">Entry <small>(losing digit in a row before it trades)</small></p>
+    <div class="gb-needrow" data-rule="diff"><b>Differs</b><div class="gb-seg"><button type="button" data-n="once">Once</button><button type="button" data-n="twice">Twice</button><button type="button" data-n="thrice">Thrice</button></div></div>
+    <div class="gb-needrow" data-rule="over0"><b>Over 0</b><div class="gb-seg"><button type="button" data-n="once">Once</button><button type="button" data-n="twice">Twice</button><button type="button" data-n="thrice">Thrice</button></div></div>
+    <div class="gb-needrow" data-rule="under9"><b>Under 9</b><div class="gb-seg"><button type="button" data-n="once">Once</button><button type="button" data-n="twice">Twice</button><button type="button" data-n="thrice">Thrice</button></div></div>
+  </div>
   <p class="gb-msg" id="gbMsg"></p>
   <div class="gb-scanwrap"><table class="gb-scan"><thead><tr><th>Market</th><th>Top</th><th>0%</th><th>9%</th></tr></thead><tbody id="gbScan"></tbody></table></div>
   <div class="gb-stats" id="gbStats"></div>
@@ -54,6 +64,10 @@
       cfg.on[box.dataset.stage] = box.checked;
       if (!chosen().length) { cfg.on[box.dataset.stage] = true; box.checked = true; toast('Keep at least one trade type selected.'); }
       save(); render();
+    });
+    $('gbNeedBox').addEventListener('click', e => {
+      const b = e.target.closest('[data-n]'), row = b && b.closest('[data-rule]'); if (!b || !row || st.running) return;
+      cfg.need[row.dataset.rule] = b.dataset.n; save(); render();
     });
     $('gbGo').onclick = () => (st.running ? stop('Stopped.') : start());
     $('gbMin').onclick = () => { cfg.min = !cfg.min; save(); applyMin(); };
@@ -92,6 +106,11 @@
       const sub = !on ? 'off' : st.skipped[i] ? 'skipped' : st.done[i] + '/' + PER_STAGE;
       return `<label class="gb-stage${cls}"><input type="checkbox" data-stage="${s.id}"${on ? ' checked' : ''}${st.running ? ' disabled' : ''}><b>${s.label}</b><span>${sub}</span></label>`;
     }).join('');
+    document.querySelectorAll('#gbNeedBox [data-rule]').forEach(row => {
+      const k = row.dataset.rule;
+      row.classList.toggle('off', !cfg.on[k]);
+      row.querySelectorAll('[data-n]').forEach(b => { b.classList.toggle('active', b.dataset.n === cfg.need[k]); b.disabled = st.running; });
+    });
     $('gbSetN').textContent = setSize();
     $('gbMsg').textContent = st.msg;
     $('gbStats').innerHTML = `<div><small>Trades</small><b>${st.trades}</b></div><div><small>Wins</small><b>${st.wins}</b></div><div><small>Losses</small><b class="gb-loss">${st.losses}</b></div><div><small>P/L</small><b class="${st.pl < 0 ? 'gb-loss' : ''}">${money(st.pl)}</b></div><div><small>Sets</small><b>${st.sets}</b></div>`;
@@ -140,6 +159,9 @@
         if (!pick) { st.skipped[i] = true; st.msg = `No market qualifies for ${stage.label}: skipped.`; render(); await sleep(400); continue; }
         st.pick = pick; renderScan();
         for (let k = 0; k < PER_STAGE && alive(); k++) {
+          const hit = await waitEntry(pick, B.NEEDS[cfg.need[stage.id]] || 1, alive);
+          if (!alive()) return;
+          if (!hit) { if (!st.done[i]) st.skipped[i] = true; st.msg = `${pick.label}: entry digit ${pick.barrier} did not appear in a row within ${MAX_ENTRY_WAIT} ticks, skipped.`; render(); await sleep(400); break; }
           st.msg = `${pick.label} on ${pick.name} (${k + 1}/${PER_STAGE})…`; render();
           const r = await tradeOnce(pick, stake, ticks);
           if (!alive()) return;
@@ -153,6 +175,30 @@
       if (!cfg.repeat) { st.running = false; st.stage = -1; st.pick = null; st.msg = placed ? `Set finished: ${placed} trade${placed > 1 ? 's' : ''} placed. Press START for another.` : 'No market qualified right now. Press START to scan again.'; render(); return; }
       if (!placed) { st.msg = 'Nothing qualified this pass. Scanning again…'; render(); await sleep(3000); }
     }
+  }
+
+  // Waits until the losing digit (the barrier) has appeared `need` times in a row on the picked market (live ticks only).
+  // Resolves true on entry, false on timeout or when the bot is stopped.
+  let waiter = null;
+  function waitEntry(pick, need, alive) {
+    return new Promise(resolve => {
+      const streak = B.makeStreak([pick.barrier], need), word = need === 1 ? 'once' : need === 2 ? 'twice' : 'thrice';
+      let seen = 0, timer = null;
+      const finish = v => { if (waiter === w) waiter = null; clearInterval(timer); resolve(v); };
+      const w = {
+        symbol: pick.symbol,
+        push(d) {
+          if (!alive()) return finish(false);
+          seen++;
+          if (streak.push(d)) return finish(true);
+          if (seen >= MAX_ENTRY_WAIT) return finish(false);
+          const m = $('gbMsg'); if (m) m.textContent = `${pick.label} on ${pick.name}: waiting for ${pick.barrier} ${word} in a row (${streak.count}/${need})…`;
+        }
+      };
+      timer = setInterval(() => { if (!alive()) finish(false); }, 200);   // Stop works at once
+      waiter = w;
+      st.msg = `${pick.label} on ${pick.name}: waiting for ${pick.barrier} ${word} in a row (0/${need})…`; render();
+    });
   }
 
   async function tradeOnce(pick, stake, ticks) {
@@ -170,5 +216,5 @@
   }
 
   load();
-  (function wait() { if (!document.body) return setTimeout(wait, 100); build(); Hub.start(); Hub.on('status', () => { renderScan(); }); })();
+  (function wait() { if (!document.body) return setTimeout(wait, 100); build(); Hub.start(); Hub.on('status', () => { renderScan(); }); Hub.on('tick', t => { if (waiter && t.symbol === waiter.symbol) waiter.push(t.digit); }); })();
 })();
