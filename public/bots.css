@@ -1,4 +1,5 @@
 /* bots.css — styles for the Over/Under & Even/Odd bot panel (Manual Trading page) and the golden floating bot (all pages). */
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap');
 
 /* ===== Over/Under & Even/Odd bot panel ===== */
 .dbot{--g:#00f59b;--l:#087fa9;--m:#91b3c8;--y:#ffe34e;--r:#ff4d6a}
@@ -33,6 +34,20 @@
 .dbot-log li{display:flex;justify-content:space-between;gap:10px;background:#08243a;border-radius:8px;padding:7px 10px}
 .dbot-log li span{color:var(--m)}.dbot-log li.w b{color:var(--g)}.dbot-log li.l b{color:var(--r)}.dbot-log li.e b{color:#ffb3c0;font-weight:normal}
 @media(max-width:520px){.dbot-grid{grid-template-columns:1fr 1fr}.dbot-grid label:first-child{grid-column:1/-1}.dbot-seg{grid-auto-flow:row;grid-template-columns:1fr 1fr}.dbot-stats{grid-template-columns:1fr 1fr}}
+
+/* ===== Dancing Script handwriting for the bot panel (labels, headings, notes).
+   Numbers stay in a clean font so digits, stakes and P/L are never misread. ===== */
+.dbot{--hand:'Dancing Script','Segoe Script','Brush Script MT',cursive}
+.dbot-head h2{font-family:var(--hand);font-size:26px;font-weight:700;line-height:1.15}
+.dbot-head h2 small{font-family:var(--hand);font-size:16px;font-weight:400}
+.dbot label,.dbot .lbl,.dbot .fine,.dbot-entry small,.dbot .lbl small{font-family:var(--hand)}
+.dbot label{font-size:16px}.dbot .lbl{font-size:16px}.dbot .lbl small,.dbot-entry small{font-size:13px}
+.dbot .fine{font-size:14px}
+.dbot-seg button{font-family:var(--hand);font-size:17px}
+.dbot-watch{font-family:var(--hand);font-size:16px}.dbot-watch em{font-size:13px}
+.dbot-go{font-family:var(--hand);font-size:22px}
+.dbot-stats small{font-family:var(--hand);font-size:14px}
+.dbot input,.dbot select{font-family:Inter,Arial,sans-serif}
 
 /* ===== Golden floating bot (draggable, on every page) ===== */
 .gbot{position:fixed;z-index:99999;width:318px;max-width:calc(100vw - 12px);left:auto;top:auto;border-radius:16px;
