@@ -46,6 +46,10 @@
     if (!Number.isInteger(times) || times < 1 || times > 10) return 'Trades each time must be a whole number from 1 to 10.';
     const wt = cfg.waitTicks === undefined || cfg.waitTicks === null || cfg.waitTicks === '' ? 0 : Number(cfg.waitTicks);
     if (!Number.isInteger(wt) || wt < 0 || wt > MAX_WAIT) return `Wait ticks must be a whole number from 0 to ${MAX_WAIT}.`;
+    const sl = cfg.stopLoss === undefined || cfg.stopLoss === null || cfg.stopLoss === '' ? 0 : Number(cfg.stopLoss);
+    if (!Number.isFinite(sl) || sl < 0) return 'Stop loss must be 0 (off) or an amount above 0.';
+    const tp = cfg.takeProfit === undefined || cfg.takeProfit === null || cfg.takeProfit === '' ? 0 : Number(cfg.takeProfit);
+    if (!Number.isFinite(tp) || tp < 0) return 'Take profit must be 0 (off) or an amount above 0.';
     const stake = Number(cfg.stake);
     if (!Number.isFinite(stake) || stake <= 0) return 'Enter a stake above 0.';
     if (Number.isFinite(Number(cfg.maxStake)) && Number(cfg.maxStake) > 0 && stake > Number(cfg.maxStake)) return `Stake is above your Max Stake (${cfg.maxStake}).`;
@@ -69,6 +73,21 @@
     if (t.barrier) { body.barrier = Number(cfg.barrier); label += ' ' + body.barrier; }
     body.strategy = `AutoBot · ${label} · ${cfg.continuous ? 'continuous' : cfg.need}`;
     return Object.assign(body, extra || {});
+  }
+
+  // Stop loss: true once this run's net loss has reached the limit. stopLoss 0/blank = off.
+  // runPl is this run's profit/loss (negative = losing). Amounts are rounded to cents so float dust can't matter.
+  function stopLossHit(runPl, stopLoss) {
+    const sl = Number(stopLoss);
+    if (!Number.isFinite(sl) || sl <= 0) return false;
+    return Math.round(Number(runPl) * 100) <= -Math.round(sl * 100);
+  }
+
+  // Take profit: true once this run's net profit has reached the target. takeProfit 0/blank = off.
+  function takeProfitHit(runPl, takeProfit) {
+    const tp = Number(takeProfit);
+    if (!Number.isFinite(tp) || tp <= 0) return false;
+    return Math.round(Number(runPl) * 100) >= Math.round(tp * 100);
   }
 
   // Counts consecutive ticks whose last digit is in `set`. push() returns true the moment the run reaches `need`.
@@ -174,7 +193,7 @@
     return best;
   }
 
-  const api = { TYPES, NEEDS, MAX_WAIT, makeWait, STAGES, parseDigits, defaultEntry, effectiveEntry, validate, buildBody, makeStreak, tradesToQueue, makeQueue, MAX_QUEUE, countsOf, stageCheck, pickMarket };
+  const api = { takeProfitHit, stopLossHit, TYPES, NEEDS, MAX_WAIT, makeWait, STAGES, parseDigits, defaultEntry, effectiveEntry, validate, buildBody, makeStreak, tradesToQueue, makeQueue, MAX_QUEUE, countsOf, stageCheck, pickMarket };
   root.BotLogic = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
